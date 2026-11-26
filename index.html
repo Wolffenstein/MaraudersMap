@@ -66,10 +66,9 @@
     html, body { font-size: 14px; }
     .bar { left: 0; right: 0; bottom: 0; transform: none; max-width: none; border-radius: 0; gap: 6px;
            padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); }
-    #view .bar { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; }
-    #view .bar button { flex-shrink: 0; padding: 9px 12px; }
-    #view #hint { position: fixed; left: 0; right: 0; bottom: calc(54px + env(safe-area-inset-bottom)); width: auto;
-                  padding: 4px 10px; background: rgba(42, 28, 16, .8); }
+    #view .bar { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    #view .bar button { padding: 7px 6px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #view #hint { grid-column: 1 / -1; order: -1; font-size: 12px; line-height: 1.25; }
     #picker .bar input { flex: 1 1 100%; font-size: 16px; }   /* 16px stops iOS zooming into the field */
     #picker .bar button { padding: 9px 14px; }
     .panel { left: 10px !important; right: 10px !important; top: calc(10px + env(safe-area-inset-top)); max-height: 40vh; min-width: 0; }
@@ -166,7 +165,8 @@ const iconOf = t =>
   : /^(monument|tower)$/.test(t.historic) ? 'monument'
   : t.amenity === 'library' ? 'library'
   : t.amenity === 'townhall' ? 'townhall'
-  : t.tourism === 'zoo' ? 'zoo' : 'star';
+  : t.tourism === 'zoo' ? 'zoo'
+  : t.leisure === 'playground' ? 'playground' : 'star';
 
 const ICONS = Object.entries({
   castle: '<path d="M4 15V6H3V2h2v1.5h1.5V2h3v1.5H11V2h2v4h-1v9Z"/><path d="M6.8 15v-2.5a1.2 1.2 0 0 1 2.4 0V15M7.4 7.5h1.2v2H7.4Z"/>',
@@ -177,6 +177,7 @@ const ICONS = Object.entries({
   monument: '<path d="M6.6 14l.7-10.5L8 1.5l.7 2L9.4 14Z"/><path d="M4.5 15.2h7v-1.4h-7Z"/>',
   library: '<path d="M8 4.2C6 3 3.5 3 1.5 3.8V13c2-.8 4.5-.8 6.5.3 2-1.1 4.5-1.1 6.5-.3V3.8C12.5 3 10 3 8 4.2ZM8 4.2v9.1"/>',
   townhall: '<path d="M3 15V8.5h10V15ZM2 8.5L8 5.5l6 3Z"/><path d="M8 5.5V1.2l3 1-3 1M5.5 10.5v3M8 10.5v3M10.5 10.5v3"/>',
+  playground: '<path d="M2 15L5.5 2h5L14 15M5.5 2h5" fill="none"/><path d="M7 2v8.5M9 2v8.5" fill="none"/><path d="M6.3 10.5h3.4v1.3H6.3Z"/>',
   zoo: '<ellipse cx="8" cy="11" rx="3.2" ry="2.6"/><circle cx="4" cy="6.8" r="1.4"/><circle cx="6.6" cy="4.4" r="1.4"/><circle cx="9.4" cy="4.4" r="1.4"/><circle cx="12" cy="6.8" r="1.4"/>',
   star: '<path d="M8 1.5l1.9 4.5 4.6.3-3.5 3.1 1.1 4.6L8 11.5 3.9 14 5 9.4 1.5 6.3 6.1 6Z"/>',
 }).map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 16 16"><g fill="${PAPER}" stroke="${INK}" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">${d}</g></symbol>`).join('');
@@ -203,7 +204,7 @@ const T = {
     whose: 'Whose footsteps?', namesLabel: 'Names, separated by commas', cancel: 'Cancel', place: 'Place',
     memory: 'A memory', titleL: 'Title', when: 'When', what: 'What happened here', photos: 'Photos', save: 'Save',
     del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', rename: 'Rename map',
-    import: 'Import', export: 'Export map', exportAll: 'Export all',
+    import: 'Import', export: 'Export map', exportAll: 'Export all', playground: 'Playground',
     imported: n => n === 1 ? 'Imported 1 map.' : `Imported ${n} maps.`, importFail: "This file isn't a map export.",
     delMap: n => `Delete "${n}" with all its memories and photos?`, delPin: 'Delete this memory and its photos?',
     readFail: n => `Could not read ${n}`, memories: n => `${n} ${n === 1 ? 'memory' : 'memories'}`,
@@ -222,7 +223,7 @@ const T = {
     whose: 'Czyje to kroki?', namesLabel: 'Imiona, oddzielone przecinkami', cancel: 'Anuluj', place: 'Postaw',
     memory: 'Wspomnienie', titleL: 'Tytuł', when: 'Kiedy', what: 'Co się tu wydarzyło', photos: 'Zdjęcia', save: 'Zapisz',
     del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', rename: 'Zmień nazwę mapy',
-    import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie',
+    import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie', playground: 'Plac zabaw',
     imported: n => `Zaimportowano mapy: ${n}.`, importFail: 'Ten plik nie jest eksportem mapy.',
     delMap: n => `Usunąć „${n}” ze wszystkimi wspomnieniami i zdjęciami?`, delPin: 'Usunąć to wspomnienie i jego zdjęcia?',
     readFail: n => `Nie udało się odczytać ${n}`, memories: n => `wspomnienia: ${n}`,
@@ -311,10 +312,14 @@ async function make(b) {
 const isWater = t => t.natural === 'water' || t.waterway === 'riverbank' || /^(reservoir|basin)$/.test(t.landuse);
 const isGreen = t => /^(wood|scrub|grassland)$/.test(t.natural) || /^(park|garden|pitch)$/.test(t.leisure) ||
   /^(grass|forest|meadow|cemetery|recreation_ground|village_green)$/.test(t.landuse);
-const KEEP_NODE = t => t.name && (/^(museum|gallery|attraction|zoo|theme_park|viewpoint|castle)$/.test(t.tourism) ||
+// playgrounds count even unnamed (they get a generic label); every other landmark needs a name
+const KEEP_NODE = t => t.leisure === 'playground' || !!t.name && (/^(museum|gallery|attraction|zoo|theme_park|viewpoint|castle)$/.test(t.tourism) ||
   /^(monument|castle|ruins|palace|fort|city_gate|church|cathedral|archaeological_site|tower)$/.test(t.historic) ||
   /^(theatre|arts_centre|concert_hall|planetarium|place_of_worship|townhall|library)$/.test(t.amenity));
-const KEEP_WAY = t => t.building || t.highway || t.railway === 'rail' || t.waterway || isWater(t) || isGreen(t) || KEEP_NODE(t);
+const KEEP_WAY = t => t.building || t.highway || t.railway === 'rail' || t.waterway || t.landuse === 'allotments' ||
+  isWater(t) || isGreen(t) || KEEP_NODE(t);
+// allotment gardens are named "Rodzinny Ogród Działkowy X"; maps write that as "ROD X"
+const areaName = t => t.short_name || t.name?.replace(/^Rodzinn[ey] Ogr[óo]d(y)? Działkow[ey]\s*/i, 'ROD ');
 
 // Joins a multipolygon's member ways end to end into closed rings; rings that never close are dropped.
 function stitch(ways) {
@@ -383,8 +388,8 @@ async function overpass(b) {
   const q = `[out:json][timeout:60];(
     way["building"]${bb}; way["highway"]${bb}; way["railway"="rail"]${bb};
     way["natural"~"^(water|wood|scrub|grassland)$"]${bb}; way["waterway"]${bb};
-    way["landuse"~"^(grass|forest|meadow|cemetery|recreation_ground|village_green|reservoir|basin)$"]${bb};
-    way["leisure"~"^(park|garden|pitch)$"]${bb};
+    way["landuse"~"^(grass|forest|meadow|cemetery|recreation_ground|village_green|reservoir|basin|allotments)$"]${bb};
+    way["leisure"~"^(park|garden|pitch|playground)$"]${bb}; node["leisure"="playground"]${bb};
     node["name"]["tourism"]${bb}; node["name"]["historic"]${bb}; node["name"]["amenity"]${bb};
     way["name"]["tourism"]${bb}; way["name"]["historic"]${bb}; way["name"]["amenity"]${bb};
   );out geom;`;
@@ -414,7 +419,7 @@ async function render(m, els) {
   TW = W + 2 * M; TH = H + 2 * M;
   const P = g => [M + (g.lon - b.w) / (b.e - b.w) * W, M + (b.n - g.lat) / (b.n - b.s) * H];
 
-  const L = { green: [], water: [], river: [], roads: [], paths: [], rail: [], bld: [], labels: [] };
+  const L = { green: [], plots: [], water: [], river: [], roads: [], paths: [], rail: [], bld: [], labels: [] };
   const named = {};
 
   const boxes = [], pois = [];   // ponytail: O(n^2) overlap test, fine for a few thousand labels
@@ -466,7 +471,15 @@ async function render(m, els) {
       L.water.push(`<path d="${pathD(pts, true)}"/>`);
       areaLabel(t.name, pts, 'al');
     } else if (t.waterway && !closed) {
-      L.river.push([pathD(pts), { river: 14, canal: 10 }[t.waterway] || 4]);
+      const w = { river: 14, canal: 10 }[t.waterway] || 4;
+      L.river.push([pathD(pts), w]);
+      if (t.name) {
+        const len = lenOf(pts);
+        if (!named[t.name] || named[t.name].len < len) named[t.name] = { pts, len, w, river: true };
+      }
+    } else if (closed && t.landuse === 'allotments') {
+      L.plots.push(`<path d="${pathD(pts, true)}"/>`);
+      areaLabel(areaName(t), pts, 'al');
     } else if (closed && isGreen(t)) {
       L.green.push(`<path d="${pathD(pts, true)}"/>`);
       areaLabel(t.name, pts, 'al');
@@ -476,9 +489,9 @@ async function render(m, els) {
   }
 
   // landmarks: an icon and a name in the first free spot around it, sights before churches and libraries
-  const rank = t => t.tourism || t.historic ? 0 : /^(theatre|concert_hall|arts_centre)$/.test(t.amenity) ? 1 : 2;
+  const rank = g => g.leisure === 'playground' ? 3 : g.tourism || g.historic ? 0 : /^(theatre|concert_hall|arts_centre)$/.test(g.amenity) ? 1 : 2;
   pois.filter(n => KEEP_NODE(n.tags)).sort((a, b) => rank(a.tags) - rank(b.tags)).forEach(n => {
-    const [x, y] = n.xy || P(n), name = n.tags.name, s = 10, tw = name.length * s * 0.5, I = 9;
+    const [x, y] = n.xy || P(n), name = n.tags.name || t('playground'), s = 10, tw = name.length * s * 0.5, I = 9;
     const icon = [x - I, y - I, 2 * I, 2 * I];
     if (!free(icon)) return;
     boxes.push(icon);
@@ -512,7 +525,7 @@ async function render(m, els) {
     return out;
   };
   Object.entries(named).sort((a, b) => b[1].w - a[1].w || b[1].len - a[1].len).forEach(([name, r], i) => {
-    const size = r.w >= 12 ? 13 : 11, tw = name.length * size * 0.5;
+    const size = r.river ? 14 : r.w >= 12 ? 13 : 11, tw = name.length * size * (r.river ? .65 : .5);
     if (r.len < tw + 20) return;
     const pts = r.pts, n = Math.max(1, Math.floor(r.len / 700)), slot = r.len / n;
     const used = { '': false, r: false };
@@ -531,7 +544,7 @@ async function render(m, els) {
         if (right && left) continue;
         boxes.push(...boxesHere);
         const back = left ? 'r' : '';
-        L.labels.push(`<text class="rl" font-size="${size}" dy="${size * 0.35}"><textPath href="#lp${i}${back}" startOffset="${(back ? r.len - mid : mid).toFixed(1)}" text-anchor="middle">${esc(name)}</textPath></text>`);
+        L.labels.push(`<text class="rl${r.river ? ' rv' : ''}" font-size="${size}" dy="${size * 0.35}"><textPath href="#lp${i}${back}" startOffset="${(back ? r.len - mid : mid).toFixed(1)}" text-anchor="middle">${esc(name)}</textPath></text>`);
         used[back] = true;
         break;
       }
@@ -548,6 +561,8 @@ async function render(m, els) {
 <style>
   text { font-family: 'IM Fell English', serif; fill: ${INK}; paint-order: stroke; stroke: ${PAPER}; stroke-width: 3px; stroke-linejoin: round; }
   .green path { fill: url(#trees); stroke: ${INK}; stroke-width: .8; stroke-dasharray: 3 3; }
+  .plots path { fill: url(#plots); stroke: ${INK}; stroke-width: .9; stroke-dasharray: 5 2 1 2; }
+  .rv { letter-spacing: 2px; }
   .water path { fill: url(#waves); stroke: ${INK}; stroke-width: 1.2; }
   .lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
   .casing path { stroke: ${INK}; }
@@ -598,6 +613,12 @@ async function render(m, els) {
     </g>
     <circle cx="16" cy="6" r=".8" fill="${INK}"/><circle cx="5" cy="20" r=".8" fill="${INK}"/>
   </pattern>
+  <pattern id="plots" width="22" height="16" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="${INK}" stroke-width=".7" opacity=".65">
+      <rect x="1.5" y="1.5" width="8" height="5.5"/><rect x="12.5" y="1.5" width="8" height="5.5"/>
+      <path d="M3 11.5h5M3 13.5h5M14 11.5h5M14 13.5h5"/>
+    </g>
+  </pattern>
   <radialGradient id="vignette" r=".75">
     <stop offset=".55" stop-color="#5a3714" stop-opacity="0"/><stop offset="1" stop-color="#5a3714" stop-opacity=".55"/>
   </radialGradient>
@@ -626,6 +647,7 @@ async function render(m, els) {
   <g clip-path="url(#clip)">
     <g filter="url(#wobble)">
       <g class="green">${L.green.join('')}</g>
+      <g class="plots">${L.plots.join('')}</g>
       <g class="water">${L.water.join('')}</g>
       <g class="lines casing">${stroke(L.river, 2)}</g>
       <g class="lines" stroke="url(#waves)">${stroke(L.river, 0, PAPER)}${stroke(L.river, 0)}</g>
