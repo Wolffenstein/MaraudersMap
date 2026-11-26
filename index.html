@@ -12,10 +12,28 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mapa Huncwotów">
+<!-- iPhone launch screens: iOS shows the one whose media query matches the device exactly -->
+<link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1320x2868.png">
+<link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1290x2796.png">
+<link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1206x2622.png">
+<link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1179x2556.png">
+<link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1284x2778.png">
+<link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1170x2532.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1125x2436.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2688.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/828x1792.png">
+<link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="splash/750x1334.png">
+<link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 736px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="splash/1242x2208.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
 <style>
   html, body { margin: 0; height: 100%; background: #2a1c10; color: #ead9b0; font: 15px 'IM Fell English', Georgia, serif; }
+  /* feel like an app: no rubber-band scrolling or pull-to-refresh, no tap flash, no double-tap zoom on buttons */
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+  #map { -webkit-touch-callout: none; }
+  #installBtn { background: #ead9b0; color: #3b2412; }
+  #installSteps ol { padding-left: 22px; margin: 6px 0; line-height: 1.5; }
   #picker, #view { position: fixed; inset: 0; }
   #leaflet { position: absolute; inset: 0; }
   .bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 1000;
@@ -86,6 +104,7 @@
   <div class="bar">
     <input id="search" data-tp="search" size="18">
     <button id="go" data-t="swear"></button>
+    <button id="installBtn" data-t="install" hidden></button>
     <button id="importBtn" data-t="import"></button>
     <button class="lang"></button>
     <input id="importIn" type="file" hidden>
@@ -143,6 +162,12 @@
 </dialog>
 
 <dialog id="lightbox"><img alt=""></dialog>
+
+<dialog id="installDlg">
+  <h2 data-t="install"></h2>
+  <div id="installSteps"></div>
+  <div class="row"><button onclick="this.closest('dialog').close()" data-t="close"></button></div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -205,6 +230,10 @@ const T = {
     memory: 'A memory', titleL: 'Title', when: 'When', what: 'What happened here', photos: 'Photos', save: 'Save',
     del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', rename: 'Rename map',
     import: 'Import', export: 'Export map', exportAll: 'Export all', playground: 'Playground',
+    install: 'Install app',
+    iosSteps: '<ol><li>Tap <b>Share</b> (the square with an arrow) at the bottom of Safari.</li><li>Scroll down and choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open the app from its icon.</li></ol>',
+    androidSteps: '<ol><li>Open the browser menu <b>&#8942;</b> (top right).</li><li>Choose <b>Install app</b> or <b>Add to Home screen</b>.</li><li>Confirm, then open the app from its icon.</li></ol>',
+    otherBrowser: browser => `<p>This window can't install apps. Open the link in <b>${browser}</b> first, then tap <b>Install app</b> there.</p>`,
     imported: n => n === 1 ? 'Imported 1 map.' : `Imported ${n} maps.`, importFail: "This file isn't a map export.",
     delMap: n => `Delete "${n}" with all its memories and photos?`, delPin: 'Delete this memory and its photos?',
     readFail: n => `Could not read ${n}`, memories: n => `${n} ${n === 1 ? 'memory' : 'memories'}`,
@@ -224,6 +253,10 @@ const T = {
     memory: 'Wspomnienie', titleL: 'Tytuł', when: 'Kiedy', what: 'Co się tu wydarzyło', photos: 'Zdjęcia', save: 'Zapisz',
     del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', rename: 'Zmień nazwę mapy',
     import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie', playground: 'Plac zabaw',
+    install: 'Zainstaluj aplikację',
+    iosSteps: '<ol><li>Stuknij <b>Udostępnij</b> (kwadrat ze strzałką) na dole Safari.</li><li>Przewiń w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Stuknij <b>Dodaj</b> i otwórz aplikację z jej ikony.</li></ol>',
+    androidSteps: '<ol><li>Otwórz menu przeglądarki <b>&#8942;</b> (w prawym górnym rogu).</li><li>Wybierz <b>Zainstaluj aplikację</b> lub <b>Dodaj do ekranu głównego</b>.</li><li>Potwierdź i otwórz aplikację z jej ikony.</li></ol>',
+    otherBrowser: browser => `<p>W tym oknie nie da się instalować aplikacji. Otwórz link w <b>${browser}</b> i tam stuknij <b>Zainstaluj aplikację</b>.</p>`,
     imported: n => `Zaimportowano mapy: ${n}.`, importFail: 'Ten plik nie jest eksportem mapy.',
     delMap: n => `Usunąć „${n}” ze wszystkimi wspomnieniami i zdjęciami?`, delPin: 'Usunąć to wspomnienie i jego zdjęcia?',
     readFail: n => `Nie udało się odczytać ${n}`, memories: n => `wspomnienia: ${n}`,
@@ -1248,8 +1281,30 @@ $('#managed').onclick = e => {
     setTimeout(resetWalks, 2500);
   }
 };
+// ---------- install as an app ----------
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// links opened from Messenger, Instagram or Facebook (and Chrome or Firefox on iPhone) land in a view that cannot install
+const inAppBrowser = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|TikTok/i.test(navigator.userAgent) ||
+  (isIOS && /CriOS|FxiOS|EdgiOS/.test(navigator.userAgent));
+let installEvt = null;   // Chrome and Edge hand over their install prompt; iPhones have none and need the Share steps
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; updateInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; updateInstall(); });
+function updateInstall() { $('#installBtn').hidden = standalone() || !(installEvt || matchMedia('(pointer: coarse)').matches); }
+$('#installBtn').onclick = async () => {
+  if (installEvt) {
+    installEvt.prompt();
+    await installEvt.userChoice;
+    installEvt = null;
+    return updateInstall();
+  }
+  $('#installSteps').innerHTML = inAppBrowser ? t('otherBrowser', isIOS ? 'Safari' : 'Chrome') : t(isIOS ? 'iosSteps' : 'androidSteps');
+  $('#installDlg').showModal();
+};
+
 applyLang();
 updateGo();
+updateInstall();
 renderSaved();
 
 // installed app: works offline and updates itself on the next start after a new version is published
