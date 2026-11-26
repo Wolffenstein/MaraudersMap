@@ -41,6 +41,8 @@
   .panel small { opacity: .7; }
   .x { font: inherit; background: none; border: none; color: #ead9b0; cursor: pointer; font-size: 18px; line-height: 1; padding: 4px 6px; }
   .acts { display: flex; flex-shrink: 0; }
+  .panel .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  #exportAll { font-size: 14px; text-decoration: underline; }
   dialog { background: #ead9b0; color: #3b2412; border: 3px double #3b2412; border-radius: 6px; padding: 18px 22px;
            max-width: min(560px, calc(100% - 32px)); font: inherit; }
   dialog::backdrop { background: rgba(20, 12, 4, .6); }
@@ -85,10 +87,15 @@
   <div class="bar">
     <input id="search" data-tp="search" size="18">
     <button id="go" data-t="swear"></button>
+    <button id="importBtn" data-t="import"></button>
     <button class="lang"></button>
+    <input id="importIn" type="file" hidden>
     <div id="status" data-t="zoomHint"></div>
   </div>
-  <div id="saved" class="panel" hidden><h3 data-t="yourMaps"></h3><ul></ul></div>
+  <div id="saved" class="panel" hidden>
+    <div class="head"><h3 data-t="yourMaps"></h3><button id="exportAll" class="x" data-t="exportAll"></button></div>
+    <ul></ul>
+  </div>
 </div>
 
 <div id="view" hidden>
@@ -196,6 +203,8 @@ const T = {
     whose: 'Whose footsteps?', namesLabel: 'Names, separated by commas', cancel: 'Cancel', place: 'Place',
     memory: 'A memory', titleL: 'Title', when: 'When', what: 'What happened here', photos: 'Photos', save: 'Save',
     del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', rename: 'Rename map',
+    import: 'Import', export: 'Export map', exportAll: 'Export all',
+    imported: n => n === 1 ? 'Imported 1 map.' : `Imported ${n} maps.`, importFail: "This file isn't a map export.",
     delMap: n => `Delete "${n}" with all its memories and photos?`, delPin: 'Delete this memory and its photos?',
     readFail: n => `Could not read ${n}`, memories: n => `${n} ${n === 1 ? 'memory' : 'memories'}`,
     walk: 'a walk', standing: 'standing', none: 'None yet', and: '&',
@@ -213,6 +222,8 @@ const T = {
     whose: 'Czyje to kroki?', namesLabel: 'Imiona, oddzielone przecinkami', cancel: 'Anuluj', place: 'Postaw',
     memory: 'Wspomnienie', titleL: 'Tytuł', when: 'Kiedy', what: 'Co się tu wydarzyło', photos: 'Zdjęcia', save: 'Zapisz',
     del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', rename: 'Zmień nazwę mapy',
+    import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie',
+    imported: n => `Zaimportowano mapy: ${n}.`, importFail: 'Ten plik nie jest eksportem mapy.',
     delMap: n => `Usunąć „${n}” ze wszystkimi wspomnieniami i zdjęciami?`, delPin: 'Usunąć to wspomnienie i jego zdjęcia?',
     readFail: n => `Nie udało się odczytać ${n}`, memories: n => `wspomnienia: ${n}`,
     walk: 'spacer', standing: 'w miejscu', none: 'Jeszcze nic', and: 'i',
@@ -751,7 +762,7 @@ const save = () => dbPut('maps', cur);
 async function renderSaved() {
   const maps = (await dbAll('maps')).sort((a, b) => b.created - a.created);
   $('#saved').hidden = !maps.length;
-  $('#saved ul').innerHTML = maps.map(m => `<li data-id="${m.id}"><span>${esc(mapName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x ren" title="${t('rename')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`).join('');
+  $('#saved ul').innerHTML = maps.map(m => `<li data-id="${m.id}"><span>${esc(mapName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('rename')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`).join('');
   // maps made before place names existed get theirs now, one at a time (the lookup service allows one request a second)
   if (backfilling) return;
   backfilling = true;
@@ -774,6 +785,7 @@ $('#saved ul').onclick = async e => {
   const li = e.target.closest('li');
   if (!li) return;
   const m = await dbGet('maps', li.dataset.id);
+  if (e.target.closest('.exp')) return exportMaps([m.id], mapName(m));
   if (e.target.closest('.ren')) {
     const name = prompt(t('rename'), mapName(m));
     if (name === null) return;
@@ -789,6 +801,70 @@ $('#saved ul').onclick = async e => {
   }
   show(m, (await dbGet('osm', m.id)).els);
 };
+
+// ---------- export / import: gzipped JSON with the photos inline, so one file carries a whole map ----------
+const FORMAT = 'mapa-huncwotow';
+const blobToData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+const fileName = s => s.replace(/[\\/:*?"<>|]+/g, '-').trim() + '.mapa';
+
+async function exportMaps(ids, name) {
+  const maps = [];
+  for (const id of ids) {
+    const m = await dbGet('maps', id), osm = await dbGet('osm', id);
+    const pins = await Promise.all(m.pins.map(async p => ({ ...p, photos: await Promise.all(p.photos.map(ph => blobToData(asBlob(ph)))) })));
+    maps.push({ ...m, pins, els: osm.els });
+  }
+  const gz = await new Response(new Blob([JSON.stringify({ app: FORMAT, version: 1, maps })]).stream()
+    .pipeThrough(new CompressionStream('gzip'))).blob();
+  const file = new File([gz], fileName(name), { type: 'application/octet-stream' });
+  // on a phone the share sheet sends it straight to a chat or a drive; elsewhere it downloads
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+$('#exportAll').onclick = async () => {
+  const maps = await dbAll('maps');
+  if (maps.length) exportMaps(maps.map(m => m.id), `${t('title')} ${new Date().toLocaleDateString('sv')}`);
+};
+
+// imported memories replace the ones with the same id; memories only this device has are kept
+const mergeById = (mine, theirs) => [...mine.filter(a => !theirs.some(b => b.id === a.id)), ...theirs];
+
+async function importFile(file) {
+  try {
+    let stream = file.stream();
+    const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    if (magic[0] === 0x1f && magic[1] === 0x8b) stream = stream.pipeThrough(new DecompressionStream('gzip'));
+    const data = JSON.parse(await new Response(stream).text());
+    if (data.app !== FORMAT || !Array.isArray(data.maps)) throw new Error('not a map export');
+    for (const { els, ...m } of data.maps) {
+      if (typeof m.id !== 'string' || !Array.isArray(els) || !['s', 'w', 'n', 'e'].every(k => Number.isFinite(m.bbox?.[k]))) throw new Error('bad map');
+      m.pins = await Promise.all((m.pins || []).map(async p => ({ ...p, photos: await Promise.all((p.photos || []).map(d => fetch(d).then(r => r.blob()).then(toStored))) })));
+      m.walks ||= [];
+      const old = await dbGet('maps', m.id);
+      if (old) {
+        m.pins = mergeById(old.pins, m.pins);
+        m.walks = mergeById(old.walks, m.walks);
+        if (old.name) m.name = old.name;
+      }
+      await dbPut('osm', { id: m.id, els });
+      await dbPut('maps', m);
+    }
+    navigator.storage?.persist?.();
+    await renderSaved();
+    alert(t('imported', data.maps.length));
+  } catch (e) {
+    console.warn(e);
+    alert(t('importFail'));
+  }
+}
+$('#importBtn').onclick = () => $('#importIn').click();
+$('#importIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
 
 async function show(m, els) {
   await document.fonts.load('16px "IM Fell English"');
@@ -824,7 +900,10 @@ function drawPins() {
 }
 
 const urls = [];   // object URLs of the photos on screen, released when a dialog closes
-const photoUrl = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
+// Safari's IndexedDB cannot store Blobs, so photos are kept as their bytes; entries saved before that are Blobs
+const toStored = async b => ({ type: b.type || 'image/jpeg', data: await b.arrayBuffer() });
+const asBlob = ph => ph instanceof Blob ? ph : new Blob([ph.data], { type: ph.type });
+const photoUrl = ph => { const u = URL.createObjectURL(asBlob(ph)); urls.push(u); return u; };
 const releaseUrls = () => urls.splice(0).forEach(URL.revokeObjectURL);
 for (const d of ['#pinView', '#pinEdit']) $(d).addEventListener('close', releaseUrls);
 $('#lightbox').onclick = () => $('#lightbox').close();
@@ -867,16 +946,20 @@ function drawEditPhotos() {
   });
 }
 // phone photos are 3-5 MB each; 1600px JPEGs keep a map with many memories small
+// (a plain canvas and an <img>: older iPhones have no OffscreenCanvas, and not every Safari decodes with createImageBitmap)
 async function shrink(file) {
-  const img = await createImageBitmap(file);
-  const s = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const c = new OffscreenCanvas(Math.round(img.width * s), Math.round(img.height * s));
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.src = url;
+  try { await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  return c.convertToBlob({ type: 'image/jpeg', quality: .85 });
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('encode')), 'image/jpeg', .85));
 }
 $('#peFiles').onchange = async e => {
   for (const f of e.target.files) {
-    try { editPhotos.push(await shrink(f)); } catch (err) { alert(t('readFail', f.name)); }
+    try { editPhotos.push(await toStored(await shrink(f))); } catch (err) { alert(t('readFail', f.name)); }
   }
   e.target.value = '';
   drawEditPhotos();
