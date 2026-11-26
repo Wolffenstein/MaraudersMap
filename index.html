@@ -49,7 +49,17 @@
   #hint { width: 100%; text-align: center; font-style: italic; font-size: 14px; }
   .panel { position: absolute; top: 16px; z-index: 1000; background: rgba(42, 28, 16, .92); padding: 10px 14px;
            border-radius: 8px; max-height: 60vh; overflow: auto; min-width: 220px; }
-  #saved { left: 60px; }
+  /* saved maps: a drawer on the left edge with a pull tab; only the list scrolls */
+  #saved { left: 0; top: 0; bottom: 0; width: 300px; background: #2e1f12; max-height: none; border-radius: 0 8px 8px 0; z-index: 1001;
+           display: flex; flex-direction: column; overflow: visible; box-sizing: border-box;
+           padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom));
+           transition: transform .25s ease; }
+  #saved.closed { transform: translateX(-100%); }
+  #saved ul { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  #saved li { padding: 6px 0; border-bottom: 1px solid rgba(234, 217, 176, .15); }
+  #savedTab { position: absolute; left: 100%; top: calc(100px + env(safe-area-inset-top)); font: inherit; cursor: pointer;
+              background: #2e1f12; color: #ead9b0; border: none; border-radius: 0 8px 8px 0; padding: 12px 8px;
+              writing-mode: vertical-rl; transform: rotate(180deg); font-family: 'IM Fell English SC', serif; }
   #walks { right: 16px; }
   .panel h3 { margin: 0 0 6px; font-weight: normal; font-family: 'IM Fell English SC', serif; }
   .panel ul { list-style: none; margin: 0; padding: 0; }
@@ -91,7 +101,7 @@
     #picker .bar button { padding: 9px 14px; }
     .panel { left: 10px !important; right: 10px !important; top: calc(10px + env(safe-area-inset-top)); max-height: 40vh; min-width: 0; }
     .leaflet-top { top: calc(env(safe-area-inset-top)) !important; }
-    #saved { top: calc(10px + env(safe-area-inset-top) + 76px); }
+    #saved { left: 0 !important; right: auto !important; top: 0; width: min(320px, 85vw); max-height: none; }
     dialog { padding: 14px 16px; }
     dialog input, dialog textarea { font-size: 16px; }
   }
@@ -111,6 +121,7 @@
     <div id="status" data-t="zoomHint"></div>
   </div>
   <div id="saved" class="panel" hidden>
+    <button id="savedTab"></button>
     <div class="head"><h3 data-t="yourMaps"></h3><button id="exportAll" class="x" data-t="exportAll"></button></div>
     <ul></ul>
   </div>
@@ -817,6 +828,7 @@ const save = () => dbPut('maps', cur);
 async function renderSaved() {
   const maps = (await dbAll('maps')).sort((a, b) => b.created - a.created);
   $('#saved').hidden = !maps.length;
+  $('#savedTab').textContent = `${t('yourMaps')} (${maps.length})`;
   $('#saved ul').innerHTML = maps.map(m => `<li data-id="${m.id}"><span>${esc(mapName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('rename')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`).join('');
   // maps made before place names existed get theirs now, one at a time (the lookup service allows one request a second)
   if (backfilling) return;
@@ -836,6 +848,15 @@ async function renderSaved() {
 }
 let backfilling = false;
 const mapName = m => m.name || m.place || new Date(m.created).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+// the drawer starts open on wide screens and closed on phones, then remembers what was last chosen
+let savedOpen = innerWidth > 760;
+try { savedOpen = JSON.parse(localStorage.getItem('mm_saved_open') ?? savedOpen); } catch {}
+$('#saved').classList.toggle('closed', !savedOpen);
+$('#savedTab').onclick = () => {
+  savedOpen = !savedOpen;
+  $('#saved').classList.toggle('closed', !savedOpen);
+  try { localStorage.setItem('mm_saved_open', savedOpen); } catch {}
+};
 $('#saved ul').onclick = async e => {
   const li = e.target.closest('li');
   if (!li) return;
