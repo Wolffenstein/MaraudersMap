@@ -164,13 +164,12 @@
   <button><span data-t="openGift"></span></button>
 </div>
 <script>
-  // true: the gift waits at every start (for testing). false: once per device, and again with #gift in the address
-  const GIFT_EVERY_TIME = true;
+  // the gift waits until it is opened once on this device; #gift in the address brings it back
   (() => {
     const gift = document.getElementById('gift');
     let seen = false;
     try { seen = !!localStorage.getItem('mm_gift'); } catch {}
-    if (seen && !GIFT_EVERY_TIME && location.hash !== '#gift') return gift.remove();
+    if (seen && location.hash !== '#gift') return gift.remove();
     gift.querySelector('button').onclick = () => {
       if (gift.classList.contains('open')) return;
       try { localStorage.setItem('mm_gift', '1'); } catch {}
