@@ -232,6 +232,11 @@
     <label><span data-t="nameL"></span><input id="mapName" autocomplete="off"></label>
     <label><span data-t="groupL"></span><input id="mapGroup" autocomplete="off"></label>
     <div id="groupPicks"></div>
+    <div class="dates">
+      <label><span data-t="fromL"></span><input id="mapFrom" type="date"></label>
+      <label><span data-t="toL"></span><input id="mapTo" type="date"></label>
+    </div>
+    <small data-t="datesHint"></small>
     <div class="row"><button value="cancel" formnovalidate data-t="cancel"></button><button value="save" data-t="save"></button></div>
   </form>
 </dialog>
@@ -924,13 +929,15 @@ let cur = null;   // the open map record
 const save = () => dbPut('maps', cur);
 
 async function renderSaved() {
-  const maps = (await dbAll('maps')).sort((a, b) => b.created - a.created);
+  const maps = (await dbAll('maps')).sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || b.created - a.created);
   $('#saved').hidden = !maps.length;
   $('#savedTab').textContent = `${t('yourMaps')} (${maps.length})`;
-  const groups = new Map();   // in order of each group's newest map
+  const groups = new Map();
   for (const m of maps) groups.set(groupOf(m), [...(groups.get(groupOf(m)) || []), m]);
-  const row = m => `<li data-id="${m.id}"><span>${esc(shortName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('editMap')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`;
-  $('#groups').innerHTML = [...groups].map(([g, ms]) => `<details data-group="${esc(g)}"${folded.has(g) ? '' : ' open'}><summary><span>${esc(g || t('ungrouped'))} (${ms.length})<small>${datesText(ms.find(m => m.dates)?.dates)}</small></span><button class="x editGroup" title="${t('editGroup')}">&#9998;</button></summary><ul>${ms.map(row).join('')}</ul></details>`).join('');
+  const row = m => `<li data-id="${m.id}"><span>${esc(shortName(m))}<br><small>${datesText(m.when) || new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('editMap')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`;
+  // latest trip first; a group without dates goes by its latest map
+  const start = ms => ms.find(m => m.dates)?.dates.from || dayOf(ms[0]);
+  $('#groups').innerHTML = [...groups].sort((a, b) => start(b[1]).localeCompare(start(a[1]))).map(([g, ms]) => `<details data-group="${esc(g)}"${folded.has(g) ? '' : ' open'}><summary><span>${esc(g || t('ungrouped'))} (${ms.length})<small>${datesText(ms.find(m => m.dates)?.dates)}</small></span><button class="x editGroup" title="${t('editGroup')}">&#9998;</button></summary><ul>${ms.map(row).join('')}</ul></details>`).join('');
   // maps made before place names existed get theirs now, one at a time (the lookup service allows one request a second)
   if (backfilling) return;
   backfilling = true;
@@ -968,7 +975,15 @@ $('#groups').addEventListener('toggle', e => {   // 'toggle' does not bubble, so
 // a group is only a name shared by its maps, so its dates { from, to } are kept on every map in it
 const datesOf = (maps, g) => maps.find(m => m.dates && groupOf(m) === g)?.dates;
 const joinGroup = async m => { m.dates = datesOf((await dbAll('maps')).filter(o => o.id !== m.id), groupOf(m)); };
+// a map's own dates are in 'when'; without them it goes by the day it was made
+const dayOf = m => m.when?.from || new Date(m.created).toLocaleDateString('sv');
 const validDay = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d + 'T12:00'));
+const validDates = d => validDay(d?.from) && (!d.to || validDay(d.to));
+function setDates(id, d) { $(`#${id}From`).value = d?.from || ''; $(`#${id}To`).value = d?.to || ''; }
+function getDates(id) {   // swapped or equal dates are fine
+  const [from, to] = [...new Set([$(`#${id}From`).value, $(`#${id}To`).value].filter(Boolean))].sort();
+  return from && { from, to };
+}
 function datesText(d) {
   if (!d) return '';
   const f = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }), day = s => new Date(s + 'T12:00');
@@ -976,16 +991,14 @@ function datesText(d) {
 }
 
 async function editGroup(old) {
-  const d = $('#groupDlg'), was = datesOf(await dbAll('maps'), old);
+  const d = $('#groupDlg');
   $('#grpName').value = old;
-  $('#grpFrom').value = was?.from || '';
-  $('#grpTo').value = was?.to || '';
+  setDates('grp', datesOf(await dbAll('maps'), old));
   d.returnValue = '';
   d.onclose = async () => {
     if (d.returnValue !== 'save') return;
     const name = $('#grpName').value.trim();
-    const [from, to] = [...new Set([$('#grpFrom').value, $('#grpTo').value].filter(Boolean))].sort();   // swapped or equal dates are fine
-    const dates = from && { from, to }, maps = await dbAll('maps');
+    const dates = getDates('grp'), maps = await dbAll('maps');
     const moved = maps.filter(m => groupOf(m) === old), target = new Map();
     // without dates here, a group it is merged into keeps its own
     for (const m of moved) { const g = name || cityOf(m); target.set(g, dates || (g === old ? undefined : datesOf(maps, g))); }
@@ -1005,6 +1018,7 @@ async function editMap(m) {
   const d = $('#mapDlg'), groups = [...new Set((await dbAll('maps')).map(groupOf))].filter(Boolean).sort((a, b) => a.localeCompare(b, lang));
   $('#mapName').value = mapName(m);
   $('#mapGroup').value = groupOf(m);
+  setDates('map', m.when);
   $('#groupPicks').innerHTML = groups.map(g => `<button type="button">${esc(g)}</button>`).join('');
   $('#groupPicks').onclick = e => { if (e.target.matches('button')) $('#mapGroup').value = e.target.textContent; };
   const shown = mapName(m);
@@ -1013,6 +1027,7 @@ async function editMap(m) {
     if (d.returnValue !== 'save') return;
     const name = $('#mapName').value.trim(), group = $('#mapGroup').value.trim();
     if (name !== shown) m.name = name;   // empty goes back to the place name
+    m.when = getDates('map');
     const from = groupOf(m);
     m.group = group === cityOf(m) ? '' : group;
     if (groupOf(m) !== from) await joinGroup(m);
@@ -1091,13 +1106,14 @@ async function importFile(file) {
       m.pins = await Promise.all((m.pins || []).map(async p => ({ ...p, photos: await Promise.all((p.photos || []).map(d => fetch(d).then(r => r.blob()).then(toStored))) })));
       m.walks ||= [];
       if (typeof m.group !== 'string') delete m.group;
-      if (!validDay(m.dates?.from) || (m.dates.to && !validDay(m.dates.to))) delete m.dates;
+      for (const k of ['dates', 'when']) if (!validDates(m[k])) delete m[k];
       const old = await dbGet('maps', m.id);
       if (old) {
         m.pins = mergeById(old.pins, m.pins);
         m.walks = mergeById(old.walks, m.walks);
         if (old.name) m.name = old.name;
         if (old.group) m.group = old.group;
+        if (old.when) m.when = old.when;
       }
       m.dates = datesOf(await dbAll('maps'), groupOf(m)) || m.dates;
       await dbPut('osm', { id: m.id, els });
