@@ -55,7 +55,16 @@
            padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(12px + env(safe-area-inset-bottom));
            transition: transform .25s ease; }
   #saved.closed { transform: translateX(-100%); }
-  #saved ul { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  #groups { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin-right: -8px; padding-right: 8px; }
+  #groups summary { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 8px 0; list-style: none; font-size: 17px;
+                    border-bottom: 1px solid rgba(234, 217, 176, .35); }
+  #groups summary::-webkit-details-marker { display: none; }
+  #groups summary::before { content: '\25B8'; width: 12px; }
+  #groups details[open] > summary::before { content: '\25BE'; }
+  #groups summary span { flex: 1; overflow-wrap: anywhere; }
+  #groups details > ul { padding-left: 18px; }
+  #groupPicks { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
+  #groupPicks button { padding: 4px 10px; background: none; color: #3b2412; }
   #saved li { padding: 6px 0; border-bottom: 1px solid rgba(234, 217, 176, .15); }
   #savedTab { position: absolute; left: 100%; top: calc(100px + env(safe-area-inset-top)); font: inherit; cursor: pointer;
               background: #2e1f12; color: #ead9b0; border: none; border-radius: 0 8px 8px 0; padding: 12px 8px;
@@ -89,6 +98,40 @@
   #lightbox img { max-width: 92vw; max-height: 85vh; display: block; }
   [hidden] { display: none !important; }
 
+  /* the gift: a parcel over the whole screen; tapping unties the bow, pulls the ribbon off and folds the paper open */
+  #gift { --y: 40%; --red: #8a1f1f; position: fixed; inset: 0; z-index: 5000; overflow: hidden; perspective: 1600px; }
+  #gift .paper { position: absolute; top: 0; bottom: 0; width: 50.1%; background-color: #dcc594; box-shadow: 0 0 60px rgba(70, 40, 10, .45) inset;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' fill='%233b2412' fill-opacity='.2'%3E%3Cg transform='translate(34 38) rotate(35)'%3E%3Cellipse cx='-7' cy='4' rx='4' ry='6.5'/%3E%3Cellipse cx='-7' cy='16' rx='3' ry='3.6'/%3E%3Cellipse cx='7' cy='-8' rx='4' ry='6.5'/%3E%3Cellipse cx='7' cy='4' rx='3' ry='3.6'/%3E%3C/g%3E%3Cg transform='translate(92 92) rotate(-30)'%3E%3Cellipse cx='-7' cy='4' rx='4' ry='6.5'/%3E%3Cellipse cx='-7' cy='16' rx='3' ry='3.6'/%3E%3Cellipse cx='7' cy='-8' rx='4' ry='6.5'/%3E%3Cellipse cx='7' cy='4' rx='3' ry='3.6'/%3E%3C/g%3E%3C/svg%3E"); }
+  #gift .l { left: 0; transform-origin: left; background-position: right top; }
+  #gift .r { right: 0; transform-origin: right; background-position: left top; }
+  #gift .band { position: absolute; box-shadow: 0 2px 8px rgba(40, 15, 5, .5); }
+  #gift .v { top: 0; bottom: 0; left: calc(50% - 23px); width: 46px; background: linear-gradient(90deg, #6d1515, #a83030 20%, var(--red) 50%, #a83030 80%, #6d1515); }
+  #gift .h { left: 0; right: 0; top: calc(var(--y) - 23px); height: 46px; background: linear-gradient(#6d1515, #a83030 20%, var(--red) 50%, #a83030 80%, #6d1515); }
+  #gift svg { position: absolute; left: calc(50% - 150px); top: calc(var(--y) - 100px); width: 300px; height: 260px; overflow: visible;
+              filter: drop-shadow(0 4px 5px rgba(40, 15, 5, .45)); }
+  #gift .bow { animation: tug 2.4s ease-in-out infinite; }
+  @keyframes tug { 50% { transform: scale(1.05); } }
+  #gift button { position: absolute; inset: 0; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: #3b2412; }
+  #gift button span { position: absolute; left: 50%; top: calc(var(--y) + 165px); transform: translateX(-50%) rotate(-3deg); white-space: nowrap; font-size: 21px;
+                      background: #f4e8c8; border: 1px solid #8a6a40; border-radius: 4px; padding: 9px 20px; box-shadow: 0 3px 8px rgba(40, 15, 5, .4); }
+  #gift button:focus-visible span { outline: 2px solid #3b2412; outline-offset: 3px; }
+  #gift :is(.paper, .band, .loop, .tail, .knot), #gift button span { transition: transform .6s ease-in, opacity .4s; }
+  #gift.open .bow { animation: none; }
+  #gift.open button span { opacity: 0; }
+  #gift.open .loop { transform: scale(0); }
+  #gift.open .tail { transform: translateY(40px) scaleY(1.6); opacity: 0; transition-delay: .35s; }
+  #gift.open .knot { opacity: 0; transition-delay: .5s; }
+  #gift.open .h { transform: translateX(101%); transition-delay: .7s; }
+  #gift.open .v { transform: translateY(-101%); transition-delay: .9s; }
+  #gift.open .paper { opacity: 0; transition: transform 1.2s ease-in-out 1.4s, opacity .4s 2.2s; }
+  #gift.open .l { transform: rotateY(-105deg); }
+  #gift.open .r { transform: rotateY(105deg); }
+  @media (prefers-reduced-motion: reduce) {
+    #gift .bow { animation: none; }
+    #gift.open { opacity: 0; transition: opacity .6s; }
+    #gift.open * { transition: none !important; transform: none !important; }
+  }
+
   /* phones: one scrolling row of buttons along the bottom edge, clear of the home indicator and notch */
   @media (max-width: 760px) {
     html, body { font-size: 14px; }
@@ -109,6 +152,34 @@
 </head>
 <body>
 
+<div id="gift">
+  <div class="paper l"></div><div class="paper r"></div>
+  <div class="band h"></div><div class="band v"></div>
+  <svg viewBox="-150 -100 300 260" aria-hidden="true"><g class="bow" stroke="#5a1010" stroke-width="2" stroke-linejoin="round">
+    <g class="tail" fill="#8a1f1f"><path d="M-8 6C-18 50-48 78-62 126L-40 116-24 134C-14 92 2 50 8 10Z"/><path d="M8 6C18 50 48 78 62 126L40 116 24 134C14 92-2 50-8 10Z"/></g>
+    <g class="loop"><path fill="#a83030" d="M0 0C-28-58-118-84-128-28-136 26-48 36 0 0Z"/><path fill="#6d1515" d="M-22-4C-48-38-98-52-104-24-108 4-58 10-22-4Z"/></g>
+    <g class="loop"><path fill="#a83030" d="M0 0C28-58 118-84 128-28 136 26 48 36 0 0Z"/><path fill="#6d1515" d="M22-4C48-38 98-52 104-24 108 4 58 10 22-4Z"/></g>
+    <rect class="knot" fill="#a83030" x="-19" y="-20" width="38" height="38" rx="10"/>
+  </g></svg>
+  <button><span data-t="openGift"></span></button>
+</div>
+<script>
+  // true: the gift waits at every start (for testing). false: once per device, and again with #gift in the address
+  const GIFT_EVERY_TIME = true;
+  (() => {
+    const gift = document.getElementById('gift');
+    let seen = false;
+    try { seen = !!localStorage.getItem('mm_gift'); } catch {}
+    if (seen && !GIFT_EVERY_TIME && location.hash !== '#gift') return gift.remove();
+    gift.querySelector('button').onclick = () => {
+      if (gift.classList.contains('open')) return;
+      try { localStorage.setItem('mm_gift', '1'); } catch {}
+      gift.classList.add('open');
+      setTimeout(() => gift.remove(), 2800);
+    };
+  })();
+</script>
+
 <div id="picker">
   <div id="leaflet"></div>
   <div class="bar">
@@ -123,7 +194,7 @@
   <div id="saved" class="panel" hidden>
     <button id="savedTab"></button>
     <div class="head"><h3 data-t="yourMaps"></h3><button id="exportAll" class="x" data-t="exportAll"></button></div>
-    <ul></ul>
+    <div id="groups"></div>
   </div>
 </div>
 
@@ -149,6 +220,16 @@
     <h2 data-t="whose"></h2>
     <label><span data-t="namesLabel"></span><input id="namesIn" autocomplete="off"></label>
     <div class="row"><button value="cancel" formnovalidate data-t="cancel"></button><button value="ok" data-t="place"></button></div>
+  </form>
+</dialog>
+
+<dialog id="mapDlg">
+  <form method="dialog">
+    <h2 data-t="editMap"></h2>
+    <label><span data-t="nameL"></span><input id="mapName" autocomplete="off"></label>
+    <label><span data-t="groupL"></span><input id="mapGroup" autocomplete="off"></label>
+    <div id="groupPicks"></div>
+    <div class="row"><button value="cancel" formnovalidate data-t="cancel"></button><button value="save" data-t="save"></button></div>
   </form>
 </dialog>
 
@@ -239,7 +320,7 @@ const T = {
     hint_place: 'Click where they stood.', hint_draw: 'Press and drag along the way they walked.',
     whose: 'Whose footsteps?', namesLabel: 'Names, separated by commas', cancel: 'Cancel', place: 'Place',
     memory: 'A memory', titleL: 'Title', when: 'When', what: 'What happened here', photos: 'Photos', save: 'Save',
-    del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', rename: 'Rename map',
+    del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', editMap: 'Edit map', nameL: 'Name', groupL: 'Group (a city or a trip)', renameGroup: 'Rename group', ungrouped: 'Other places', openGift: 'Tap to open',
     import: 'Import', export: 'Export map', exportAll: 'Export all', playground: 'Playground',
     install: 'Install app',
     iosSteps: '<ol><li>Tap <b>Share</b> (the square with an arrow) at the bottom of Safari.</li><li>Scroll down and choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open the app from its icon.</li></ol>',
@@ -262,7 +343,7 @@ const T = {
     hint_pin: 'Kliknij miejsce, w którym to się wydarzyło.', hint_place: 'Kliknij, gdzie stali.', hint_draw: 'Przytrzymaj i przeciągnij wzdłuż drogi, którą szli.',
     whose: 'Czyje to kroki?', namesLabel: 'Imiona, oddzielone przecinkami', cancel: 'Anuluj', place: 'Postaw',
     memory: 'Wspomnienie', titleL: 'Tytuł', when: 'Kiedy', what: 'Co się tu wydarzyło', photos: 'Zdjęcia', save: 'Zapisz',
-    del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', rename: 'Zmień nazwę mapy',
+    del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', editMap: 'Edytuj mapę', nameL: 'Nazwa', groupL: 'Grupa (miasto lub wyjazd)', renameGroup: 'Zmień nazwę grupy', ungrouped: 'Inne miejsca', openGift: 'Stuknij, aby otworzyć',
     import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie', playground: 'Plac zabaw',
     install: 'Zainstaluj aplikację',
     iosSteps: '<ol><li>Stuknij <b>Udostępnij</b> (kwadrat ze strzałką) na dole Safari.</li><li>Przewiń w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Stuknij <b>Dodaj</b> i otwórz aplikację z jej ikony.</li></ol>',
@@ -829,25 +910,73 @@ async function renderSaved() {
   const maps = (await dbAll('maps')).sort((a, b) => b.created - a.created);
   $('#saved').hidden = !maps.length;
   $('#savedTab').textContent = `${t('yourMaps')} (${maps.length})`;
-  $('#saved ul').innerHTML = maps.map(m => `<li data-id="${m.id}"><span>${esc(mapName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('rename')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`).join('');
+  const groups = new Map();   // in order of each group's newest map
+  for (const m of maps) groups.set(groupOf(m), [...(groups.get(groupOf(m)) || []), m]);
+  const row = m => `<li data-id="${m.id}"><span>${esc(shortName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('editMap')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`;
+  $('#groups').innerHTML = [...groups].map(([g, ms]) => `<details data-group="${esc(g)}"${folded.has(g) ? '' : ' open'}><summary><span>${esc(g || t('ungrouped'))} (${ms.length})</span><button class="x renGroup" title="${t('renameGroup')}">&#9998;</button></summary><ul>${ms.map(row).join('')}</ul></details>`).join('');
   // maps made before place names existed get theirs now, one at a time (the lookup service allows one request a second)
   if (backfilling) return;
   backfilling = true;
-  for (const m of maps.filter(m => !m.name && !m.place)) {
+  let found = false;
+  for (const m of maps.filter(m => !m.place)) {
     const place = await placeName(m.bbox), fresh = place && await dbGet('maps', m.id);   // re-read: it may have changed meanwhile
     if (!place) break;
     if (!fresh) continue;
     fresh.place = place;
     await dbPut('maps', fresh);
     if (cur?.id === fresh.id) cur.place = place;
-    const li = $(`#saved li[data-id="${m.id}"] span`);
-    if (li && !fresh.name) li.firstChild.textContent = place;
+    found = true;
     await new Promise(r => setTimeout(r, 1100));
   }
   backfilling = false;
+  if (found) renderSaved();
 }
 let backfilling = false;
 const mapName = m => m.name || m.place || new Date(m.created).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+// maps are grouped by city, the last part of the place name, unless the user chose a group
+const cityOf = m => (m.place || '').split(', ').at(-1);
+const groupOf = m => m.group || cityOf(m);
+// under its own city's heading a map needs only the district
+const shortName = m => !m.name && m.place?.includes(', ') && groupOf(m) === cityOf(m) ? m.place.slice(0, m.place.lastIndexOf(', ')) : mapName(m);
+let folded = new Set();
+try { folded = new Set(JSON.parse(localStorage.getItem('mm_folded') || '[]')); } catch {}
+const saveFolded = () => { try { localStorage.setItem('mm_folded', JSON.stringify([...folded])); } catch {} };
+$('#groups').addEventListener('toggle', e => {   // 'toggle' does not bubble, so it is caught on the way down
+  if (!e.target.isConnected) return;
+  folded[e.target.open ? 'delete' : 'add'](e.target.dataset.group);
+  saveFolded();
+}, true);
+
+async function renameGroup(old) {
+  const name = prompt(t('renameGroup'), old)?.trim();
+  if (name === undefined || name === old) return;
+  for (const m of (await dbAll('maps')).filter(m => groupOf(m) === old)) {
+    m.group = name;   // empty goes back to the city
+    await dbPut('maps', m);
+  }
+  if (folded.delete(old) && name) folded.add(name);
+  saveFolded();
+  renderSaved();
+}
+
+async function editMap(m) {
+  const d = $('#mapDlg'), groups = [...new Set((await dbAll('maps')).map(groupOf))].filter(Boolean).sort((a, b) => a.localeCompare(b, lang));
+  $('#mapName').value = mapName(m);
+  $('#mapGroup').value = groupOf(m);
+  $('#groupPicks').innerHTML = groups.map(g => `<button type="button">${esc(g)}</button>`).join('');
+  $('#groupPicks').onclick = e => { if (e.target.matches('button')) $('#mapGroup').value = e.target.textContent; };
+  const shown = mapName(m);
+  d.returnValue = '';
+  d.onclose = async () => {
+    if (d.returnValue !== 'save') return;
+    const name = $('#mapName').value.trim(), group = $('#mapGroup').value.trim();
+    if (name !== shown) m.name = name;   // empty goes back to the place name
+    m.group = group === cityOf(m) ? '' : group;
+    await dbPut('maps', m);
+    renderSaved();
+  };
+  d.showModal();
+}
 // the drawer starts open on wide screens and closed on phones, then remembers what was last chosen
 let savedOpen = innerWidth > 760;
 try { savedOpen = JSON.parse(localStorage.getItem('mm_saved_open') ?? savedOpen); } catch {}
@@ -857,18 +986,13 @@ $('#savedTab').onclick = () => {
   $('#saved').classList.toggle('closed', !savedOpen);
   try { localStorage.setItem('mm_saved_open', savedOpen); } catch {}
 };
-$('#saved ul').onclick = async e => {
+$('#groups').onclick = async e => {
+  if (e.target.closest('.renGroup')) { e.preventDefault(); return renameGroup(e.target.closest('details').dataset.group); }
   const li = e.target.closest('li');
   if (!li) return;
   const m = await dbGet('maps', li.dataset.id);
   if (e.target.closest('.exp')) return exportMaps([m.id], mapName(m));
-  if (e.target.closest('.ren')) {
-    const name = prompt(t('rename'), mapName(m));
-    if (name === null) return;
-    m.name = name.trim();   // empty goes back to the place name
-    await dbPut('maps', m);
-    return renderSaved();
-  }
+  if (e.target.closest('.ren')) return editMap(m);
   if (e.target.closest('.del')) {
     if (!confirm(t('delMap', mapName(m)))) return;
     await dbDel('maps', m.id);
@@ -922,11 +1046,13 @@ async function importFile(file) {
       if (typeof m.id !== 'string' || !Array.isArray(els) || !['s', 'w', 'n', 'e'].every(k => Number.isFinite(m.bbox?.[k]))) throw new Error('bad map');
       m.pins = await Promise.all((m.pins || []).map(async p => ({ ...p, photos: await Promise.all((p.photos || []).map(d => fetch(d).then(r => r.blob()).then(toStored))) })));
       m.walks ||= [];
+      if (typeof m.group !== 'string') delete m.group;
       const old = await dbGet('maps', m.id);
       if (old) {
         m.pins = mergeById(old.pins, m.pins);
         m.walks = mergeById(old.walks, m.walks);
         if (old.name) m.name = old.name;
+        if (old.group) m.group = old.group;
       }
       await dbPut('osm', { id: m.id, els });
       await dbPut('maps', m);
