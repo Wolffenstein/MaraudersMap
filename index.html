@@ -62,6 +62,10 @@
   #groups summary::before { content: '\25B8'; width: 12px; }
   #groups details[open] > summary::before { content: '\25BE'; }
   #groups summary span { flex: 1; overflow-wrap: anywhere; }
+  #groups summary small { display: block; font-size: 13px; }
+  .dates { display: flex; gap: 10px; }
+  .dates label { flex: 1; min-width: 0; }
+  .dates input { min-width: 0; min-height: 36px; }
   #groups details > ul { padding-left: 18px; }
   #groupPicks { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 10px; }
   #groupPicks button { padding: 4px 10px; background: none; color: #3b2412; }
@@ -232,6 +236,19 @@
   </form>
 </dialog>
 
+<dialog id="groupDlg">
+  <form method="dialog">
+    <h2 data-t="editGroup"></h2>
+    <label><span data-t="nameL"></span><input id="grpName" autocomplete="off"></label>
+    <div class="dates">
+      <label><span data-t="fromL"></span><input id="grpFrom" type="date"></label>
+      <label><span data-t="toL"></span><input id="grpTo" type="date"></label>
+    </div>
+    <small data-t="datesHint"></small>
+    <div class="row"><button value="cancel" formnovalidate data-t="cancel"></button><button value="save" data-t="save"></button></div>
+  </form>
+</dialog>
+
 <dialog id="pinEdit">
   <form method="dialog">
     <h2 data-t="memory"></h2>
@@ -319,7 +336,7 @@ const T = {
     hint_place: 'Click where they stood.', hint_draw: 'Press and drag along the way they walked.',
     whose: 'Whose footsteps?', namesLabel: 'Names, separated by commas', cancel: 'Cancel', place: 'Place',
     memory: 'A memory', titleL: 'Title', when: 'When', what: 'What happened here', photos: 'Photos', save: 'Save',
-    del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', editMap: 'Edit map', nameL: 'Name', groupL: 'Group (a city or a trip)', renameGroup: 'Rename group', ungrouped: 'Other places', openGift: 'Tap to open',
+    del: 'Delete', edit: 'Edit', close: 'Close', remove: 'Remove', editMap: 'Edit map', nameL: 'Name', groupL: 'Group (a city or a trip)', editGroup: 'Edit group', fromL: 'From', toL: 'To', datesHint: 'For a single day, fill in only the first date.', ungrouped: 'Other places', openGift: 'Tap to open',
     import: 'Import', export: 'Export map', exportAll: 'Export all', playground: 'Playground',
     install: 'Install app',
     iosSteps: '<ol><li>Tap <b>Share</b> (the square with an arrow) at the bottom of Safari.</li><li>Scroll down and choose <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>, then open the app from its icon.</li></ol>',
@@ -342,7 +359,7 @@ const T = {
     hint_pin: 'Kliknij miejsce, w którym to się wydarzyło.', hint_place: 'Kliknij, gdzie stali.', hint_draw: 'Przytrzymaj i przeciągnij wzdłuż drogi, którą szli.',
     whose: 'Czyje to kroki?', namesLabel: 'Imiona, oddzielone przecinkami', cancel: 'Anuluj', place: 'Postaw',
     memory: 'Wspomnienie', titleL: 'Tytuł', when: 'Kiedy', what: 'Co się tu wydarzyło', photos: 'Zdjęcia', save: 'Zapisz',
-    del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', editMap: 'Edytuj mapę', nameL: 'Nazwa', groupL: 'Grupa (miasto lub wyjazd)', renameGroup: 'Zmień nazwę grupy', ungrouped: 'Inne miejsca', openGift: 'Stuknij, aby otworzyć',
+    del: 'Usuń', edit: 'Edytuj', close: 'Zamknij', remove: 'Usuń', editMap: 'Edytuj mapę', nameL: 'Nazwa', groupL: 'Grupa (miasto lub wyjazd)', editGroup: 'Edytuj grupę', fromL: 'Od', toL: 'Do', datesHint: 'Jeśli to jeden dzień, wpisz tylko pierwszą datę.', ungrouped: 'Inne miejsca', openGift: 'Stuknij, aby otworzyć',
     import: 'Importuj', export: 'Eksportuj mapę', exportAll: 'Eksportuj wszystkie', playground: 'Plac zabaw',
     install: 'Zainstaluj aplikację',
     iosSteps: '<ol><li>Stuknij <b>Udostępnij</b> (kwadrat ze strzałką) na dole Safari.</li><li>Przewiń w dół i wybierz <b>Do ekranu początkowego</b>.</li><li>Stuknij <b>Dodaj</b> i otwórz aplikację z jej ikony.</li></ol>',
@@ -419,6 +436,7 @@ async function make(b) {
   try {
     const [els, place] = await Promise.all([osmApi(b).catch(e => { console.warn(e); return overpass(b); }), placeName(b)]);
     const m = { id: uid(), created: Date.now(), bbox: b, place, pins: [], walks: [] };
+    await joinGroup(m);
     navigator.storage?.persist?.();   // asks the browser never to clear the memories to free space
     await dbPut('osm', { id: m.id, els });
     await dbPut('maps', m);
@@ -912,7 +930,7 @@ async function renderSaved() {
   const groups = new Map();   // in order of each group's newest map
   for (const m of maps) groups.set(groupOf(m), [...(groups.get(groupOf(m)) || []), m]);
   const row = m => `<li data-id="${m.id}"><span>${esc(shortName(m))}<br><small>${new Date(m.created).toLocaleDateString(lang)} &middot; ${t('memories', m.pins.length)}</small></span><span class="acts"><button class="x exp" title="${t('export')}">&#10515;</button><button class="x ren" title="${t('editMap')}">&#9998;</button><button class="x del" title="${t('del')}">&times;</button></span></li>`;
-  $('#groups').innerHTML = [...groups].map(([g, ms]) => `<details data-group="${esc(g)}"${folded.has(g) ? '' : ' open'}><summary><span>${esc(g || t('ungrouped'))} (${ms.length})</span><button class="x renGroup" title="${t('renameGroup')}">&#9998;</button></summary><ul>${ms.map(row).join('')}</ul></details>`).join('');
+  $('#groups').innerHTML = [...groups].map(([g, ms]) => `<details data-group="${esc(g)}"${folded.has(g) ? '' : ' open'}><summary><span>${esc(g || t('ungrouped'))} (${ms.length})<small>${datesText(ms.find(m => m.dates)?.dates)}</small></span><button class="x editGroup" title="${t('editGroup')}">&#9998;</button></summary><ul>${ms.map(row).join('')}</ul></details>`).join('');
   // maps made before place names existed get theirs now, one at a time (the lookup service allows one request a second)
   if (backfilling) return;
   backfilling = true;
@@ -922,6 +940,7 @@ async function renderSaved() {
     if (!place) break;
     if (!fresh) continue;
     fresh.place = place;
+    if (!fresh.group) await joinGroup(fresh);
     await dbPut('maps', fresh);
     if (cur?.id === fresh.id) cur.place = place;
     found = true;
@@ -946,16 +965,40 @@ $('#groups').addEventListener('toggle', e => {   // 'toggle' does not bubble, so
   saveFolded();
 }, true);
 
-async function renameGroup(old) {
-  const name = prompt(t('renameGroup'), old)?.trim();
-  if (name === undefined || name === old) return;
-  for (const m of (await dbAll('maps')).filter(m => groupOf(m) === old)) {
-    m.group = name;   // empty goes back to the city
-    await dbPut('maps', m);
-  }
-  if (folded.delete(old) && name) folded.add(name);
-  saveFolded();
-  renderSaved();
+// a group is only a name shared by its maps, so its dates { from, to } are kept on every map in it
+const datesOf = (maps, g) => maps.find(m => m.dates && groupOf(m) === g)?.dates;
+const joinGroup = async m => { m.dates = datesOf((await dbAll('maps')).filter(o => o.id !== m.id), groupOf(m)); };
+const validDay = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(new Date(d + 'T12:00'));
+function datesText(d) {
+  if (!d) return '';
+  const f = new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'long', year: 'numeric' }), day = s => new Date(s + 'T12:00');
+  return d.to ? f.formatRange(day(d.from), day(d.to)) : f.format(day(d.from));
+}
+
+async function editGroup(old) {
+  const d = $('#groupDlg'), was = datesOf(await dbAll('maps'), old);
+  $('#grpName').value = old;
+  $('#grpFrom').value = was?.from || '';
+  $('#grpTo').value = was?.to || '';
+  d.returnValue = '';
+  d.onclose = async () => {
+    if (d.returnValue !== 'save') return;
+    const name = $('#grpName').value.trim();
+    const [from, to] = [...new Set([$('#grpFrom').value, $('#grpTo').value].filter(Boolean))].sort();   // swapped or equal dates are fine
+    const dates = from && { from, to }, maps = await dbAll('maps');
+    const moved = maps.filter(m => groupOf(m) === old), target = new Map();
+    // without dates here, a group it is merged into keeps its own
+    for (const m of moved) { const g = name || cityOf(m); target.set(g, dates || (g === old ? undefined : datesOf(maps, g))); }
+    for (const m of moved) m.group = name === cityOf(m) ? '' : name;   // empty goes back to the city
+    for (const m of maps.filter(m => target.has(groupOf(m)))) {
+      m.dates = target.get(groupOf(m));
+      await dbPut('maps', m);
+    }
+    if (name !== old && folded.delete(old) && name) folded.add(name);
+    saveFolded();
+    renderSaved();
+  };
+  d.showModal();
 }
 
 async function editMap(m) {
@@ -970,7 +1013,9 @@ async function editMap(m) {
     if (d.returnValue !== 'save') return;
     const name = $('#mapName').value.trim(), group = $('#mapGroup').value.trim();
     if (name !== shown) m.name = name;   // empty goes back to the place name
+    const from = groupOf(m);
     m.group = group === cityOf(m) ? '' : group;
+    if (groupOf(m) !== from) await joinGroup(m);
     await dbPut('maps', m);
     renderSaved();
   };
@@ -986,7 +1031,7 @@ $('#savedTab').onclick = () => {
   try { localStorage.setItem('mm_saved_open', savedOpen); } catch {}
 };
 $('#groups').onclick = async e => {
-  if (e.target.closest('.renGroup')) { e.preventDefault(); return renameGroup(e.target.closest('details').dataset.group); }
+  if (e.target.closest('.editGroup')) { e.preventDefault(); return editGroup(e.target.closest('details').dataset.group); }
   const li = e.target.closest('li');
   if (!li) return;
   const m = await dbGet('maps', li.dataset.id);
@@ -1046,6 +1091,7 @@ async function importFile(file) {
       m.pins = await Promise.all((m.pins || []).map(async p => ({ ...p, photos: await Promise.all((p.photos || []).map(d => fetch(d).then(r => r.blob()).then(toStored))) })));
       m.walks ||= [];
       if (typeof m.group !== 'string') delete m.group;
+      if (!validDay(m.dates?.from) || (m.dates.to && !validDay(m.dates.to))) delete m.dates;
       const old = await dbGet('maps', m.id);
       if (old) {
         m.pins = mergeById(old.pins, m.pins);
@@ -1053,6 +1099,7 @@ async function importFile(file) {
         if (old.name) m.name = old.name;
         if (old.group) m.group = old.group;
       }
+      m.dates = datesOf(await dbAll('maps'), groupOf(m)) || m.dates;
       await dbPut('osm', { id: m.id, els });
       await dbPut('maps', m);
     }
